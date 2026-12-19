@@ -1,0 +1,15 @@
+# NVUE has no sysctl setting, so deploy the template as a sysctl.d drop-in
+# instead of 'nv config patch' (netlab's default deployment for cumulus_nvue).
+- name: "Install sysctl drop-in from {{ config_template | basename }}"
+  become: true
+  template:
+    src: "{{ config_template }}"
+    dest: /etc/sysctl.d/99-nexthop-compat.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Apply net.ipv4.nexthop_compat_mode now
+  become: true
+  command: sysctl -p /etc/sysctl.d/99-nexthop-compat.conf
+  changed_when: false

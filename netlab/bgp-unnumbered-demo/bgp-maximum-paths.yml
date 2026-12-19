@@ -1,0 +1,50 @@
+---
+# Add or remove "maximum-paths 4 ecmp 64" under "router bgp <asn>" on the
+# leaves, spines and exit nodes. The ASN comes from each node's netlab
+# host_vars (bgp.as).
+#
+# Add:     ansible-playbook bgp-maximum-paths.yml
+# Remove:  ansible-playbook bgp-maximum-paths.yml -e state=absent
+# Limit:   ansible-playbook bgp-maximum-paths.yml -l spines
+#
+- name: Manage BGP maximum-paths on the fabric
+  hosts: leafs:spines:exits
+  gather_facts: false
+  become: true
+  become_method: enable
+  vars:
+    state: present
+    maxpaths_line: maximum-paths 4 ecmp 64
+
+  tasks:
+    - name: Validate state
+      ansible.builtin.assert:
+        that: state in ['present', 'absent']
+        fail_msg: "state must be 'present' or 'absent', got '{{ state }}'"
+      run_once: true
+
+    - name: Add {{ maxpaths_line }}
+      arista.eos.eos_config:
+        parents: "router bgp {{ bgp.as }}"
+        lines:
+          - "{{ maxpaths_line }}"
+      when: state == 'present'
+
+    # "no ..." never appears in running-config, so eos_config would push it
+    # (and report "changed") on every run. Check first to stay idempotent.
+    - name: Read router bgp section
+      arista.eos.eos_command:
+        commands:
+          - "show running-config | section ^router bgp"
+      register: bgp_section
+      when: state == 'absent'
+
+    - name: Remove {{ maxpaths_line }}
+      arista.eos.eos_config:
+        parents: "router bgp {{ bgp.as }}"
+        lines:
+          - "no {{ maxpaths_line }}"
+        match: none
+      when:
+        - state == 'absent'
+        - bgp_section.stdout[0] is search('^\s+' ~ maxpaths_line ~ '\s*$', multiline=True)
