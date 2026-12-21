@@ -8,7 +8,7 @@
 # * dcedge01 is a CSR (outside the fabric), so its links to the exits are numbered /31s.
 # * firewall01 is FRR; it supports unnumbered, so its links to the exits are unnumbered.
 #
-defaults.device: cumulus_nvue
+defaults.device: eos
 defaults.devices.cumulus_nvue.libvirt.image: CumulusCommunity/cumulus-vx:5.7.0
 provider: libvirt
 plugin: [ multilab ]
@@ -52,15 +52,15 @@ groups:
   spines:
     members: [ spine01, spine02 ]
     module: [ bgp ]
-      # config: [ nexthop-compat ]                   # net.ipv4.nexthop_compat_mode = 1 (Cumulus)
+    config: [ nexthop-compat, max-paths ]                   # net.ipv4.nexthop_compat_mode = 1 (Cumulus)
   leafs:
     members: [ leaf01, leaf02, leaf03, leaf04 ]
     module: [ bgp, vlan, lag, gateway ]
-    config: [ nexthop-compat ]                   # net.ipv4.nexthop_compat_mode = 1 (Cumulus)
+    config: [ nexthop-compat, max-paths ]                   # net.ipv4.nexthop_compat_mode = 1 (Cumulus)
   exits:
     members: [ exit01, exit02 ]
     module: [ bgp, vrf ]
-    config: [ nexthop-compat ]                   # net.ipv4.nexthop_compat_mode = 1 (Cumulus)
+    config: [ nexthop-compat, max-paths ]                   # net.ipv4.nexthop_compat_mode = 1 (Cumulus)
   servers:
     members: [ server101, server102, server301, server302 ]
     device: linux
