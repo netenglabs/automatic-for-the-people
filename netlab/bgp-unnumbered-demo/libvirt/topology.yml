@@ -1,19 +1,22 @@
 ---
 # BGP Unnumbered demo: the "Demo Topology" 2-tier Clos, no EVPN
 #
-# * Fabric (spines, leaves, exits): all Arista EOS. EOS has both MLAG and
-#   BGP-over-IPv6-LLA support in netlab; CSR/NX-OS have no LLA-BGP support.
+# * Fabric (spines, leaves, exits): all Arista EOS by default. Any device with
+#   BGP-over-IPv6-LLA support in netlab will do; CSR/NX-OS have no LLA-BGP support.
 # * Fabric links are unnumbered: eBGP sessions run over IPv6 link-local addresses.
-# * eBGP only, one ASN per node. Leaf pairs are MLAG peers; servers are dual-attached.
+# * eBGP only, spines share an ASN, every other node has its own.
+# * No MLAG: each server is single-attached to its own leaf. There is no L2 path between
+#   leaves (no peer link, no EVPN), so every leaf has its own VLAN and subnet.
 # * dcedge01 is a CSR (outside the fabric), so its links to the exits are numbered /31s.
 # * firewall01 is FRR; it supports unnumbered, so its links to the exits are unnumbered.
 #
-defaults.device: eos
+defaults.device: cumulus_nvue
 defaults.devices.cumulus_nvue.libvirt.image: CumulusCommunity/cumulus-vx:5.7.0
 provider: libvirt
 plugin: [ multilab ]
 defaults.multilab.id: 41
 defaults.bgp.warnings.missing_igp: False
+defaults.multilab.change.name: bgp-lla-demo
 
 module: [ bgp ]
 
@@ -55,7 +58,7 @@ groups:
     config: [ nexthop-compat, max-paths ]                   # net.ipv4.nexthop_compat_mode = 1 (Cumulus)
   leafs:
     members: [ leaf01, leaf02, leaf03, leaf04 ]
-    module: [ bgp, vlan, lag, gateway ]
+    module: [ bgp, vlan ]
     config: [ nexthop-compat, max-paths ]                   # net.ipv4.nexthop_compat_mode = 1 (Cumulus)
   exits:
     members: [ exit01, exit02 ]
@@ -64,7 +67,6 @@ groups:
   servers:
     members: [ server101, server102, server301, server302 ]
     device: linux
-    module: [ lag ]
 
 nodes:
   dcedge01:  { device: csr,  module: [ bgp ] }
@@ -79,14 +81,18 @@ vlan.mode: irb
 vrfs:
   internet-vrf:
 
-vlans:
+vlans:                                           # One VLAN/subnet per leaf
   red:
     prefix.ipv4: 172.16.1.0/24
-    gateway: true
+    bgp.advertise: true
+  green:
+    prefix.ipv4: 172.16.2.0/24
     bgp.advertise: true
   blue:
-    prefix.ipv4: 172.16.2.0/24
-    gateway: true
+    prefix.ipv4: 172.16.3.0/24
+    bgp.advertise: true
+  teal:
+    prefix.ipv4: 172.16.4.0/24
     bgp.advertise: true
 
 links:
@@ -117,24 +123,8 @@ links:
   type: stub
   bgp.advertise: true
 
-# MLAG peer links
-- lag:
-    members: [ { leaf01: , leaf02: }, { leaf01: , leaf02: } ]
-    mlag.peergroup: true
-- lag:
-    members: [ { leaf03: , leaf04: }, { leaf03: , leaf04: } ]
-    mlag.peergroup: true
-
-# Dual-attached servers
-- vlan: { access: red }
-  lag:
-    members: [ { server101: , leaf01: }, { server101: , leaf02: } ]
-- vlan: { access: red }
-  lag:
-    members: [ { server102: , leaf01: }, { server102: , leaf02: } ]
-- vlan: { access: blue }
-  lag:
-    members: [ { server301: , leaf03: }, { server301: , leaf04: } ]
-- vlan: { access: blue }
-  lag:
-    members: [ { server302: , leaf03: }, { server302: , leaf04: } ]
+# Single-attached servers, one per leaf
+- { server101: , leaf01: , vlan.access: red }
+- { server102: , leaf02: , vlan.access: green }
+- { server301: , leaf03: , vlan.access: blue }
+- { server302: , leaf04: , vlan.access: teal }
