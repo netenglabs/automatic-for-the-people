@@ -17,10 +17,10 @@ NOS_BOX = {
 NOS_VERSION = {
   "cumulus" => "> 3.7.5, < 5.9.0",
   "nxos" => "0",
-  "eos" => "4.29.2F",
+  "eos" => "4.33.6M",
   "junos" => "0.4.0",
   "iosxr" => "6.6.2",
 }
 
-SERVER_BOX = "generic/ubuntu2004"
+SERVER_BOX = "bento/ubuntu-24.04"
 FIREWALL_BOX = "generic/ubuntu2004"
