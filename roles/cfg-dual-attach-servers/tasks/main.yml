@@ -6,7 +6,7 @@
       line: UseDNS no
 
  - name: Restart ssh
-   service: name=sshd state=restarted
+   service: name=ssh state=restarted
       
  - name: Copy netplan file
    become: yes
